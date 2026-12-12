@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Instagram Clean Feed Dashboard</title>
+  <link rel="stylesheet" href="/src/dashboard.css">
+</head>
+<body>
+  <div class="df-container">
+    <header class="df-header">
+      <div class="df-header-left">
+        <h1>🧹 Instagram Clean Feed</h1>
+        <p>Strict AI Content Filtering Dashboard</p>
+      </div>
+      <button class="df-button df-button--close" id="close-dashboard">✕</button>
+    </header>
+
+    <main class="df-main">
+      <section class="df-section df-section--stats">
+        <h2>Filtering Statistics</h2>
+        <div class="df-stats-grid">
+          <div class="df-stat-box">
+            <div class="df-stat-value" id="df-posts-analyzed">0</div>
+            <div class="df-stat-label">Posts Analyzed</div>
+          </div>
+          <div class="df-stat-box">
+            <div class="df-stat-value" id="df-posts-filtered">0</div>
+            <div class="df-stat-label">Posts Filtered</div>
+          </div>
+          <div class="df-stat-box">
+            <div class="df-stat-value" id="df-reels-filtered">0</div>
+            <div class="df-stat-label">Reels Filtered</div>
+          </div>
+          <div class="df-stat-box">
+            <div class="df-stat-value" id="df-accounts-blocked">0</div>
+            <div class="df-stat-label">Accounts Blocked</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="df-section df-section--mode">
+        <h2>Current Configuration</h2>
+        <div class="df-mode-config">
+          <div class="df-config-item">
+            <span class="df-config-label">Mode</span>
+            <span class="df-config-value" id="df-mode-value">STRICT</span>
+          </div>
+          <div class="df-config-item">
+            <span class="df-config-label">Gender-Based Filtering</span>
+            <span class="df-config-value" id="df-gender-filter">On</span>
+          </div>
+          <div class="df-config-item">
+            <span class="df-config-label">Nudity Detection</span>
+            <span class="df-config-value" id="df-nudity-filter">On</span>
+          </div>
+          <div class="df-config-item">
+            <span class="df-config-label">Suggestive Content</span>
+            <span class="df-config-value" id="df-suggestive-filter">On</span>
+          </div>
+          <div class="df-config-item">
+            <span class="df-config-label">Reels Filtering</span>
+            <span class="df-config-value" id="df-reels-filter">On</span>
+          </div>
+          <div class="df-config-item">
+            <span class="df-config-label">Explore Filtering</span>
+            <span class="df-config-value" id="df-explore-filter">On</span>
+          </div>
+          <div class="df-config-item">
+            <span class="df-config-label">Suggested Posts</span>
+            <span class="df-config-value" id="df-suggested-filter">On</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="df-section df-section--accounts">
+        <h2>Blocked Accounts</h2>
+        <div class="df-accounts-list" id="df-blocked-accounts">
+          <!-- Populated by JS -->
+        </div>
+        <button class="df-button df-button--small df-button--add" id="add-blocked-account">
+          Block Account
+        </button>
+      </section>
+    </main>
+
+    <footer class="df-footer">
+      <button class="df-button df-button--secondary" id="close-dashboard">Done</button>
+    </footer>
+  </div>
+
+  <script type="module" src="/src/dashboard.ts"></script>
+</body>
+</html>

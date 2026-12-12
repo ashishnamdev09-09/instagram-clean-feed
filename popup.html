@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Instagram Clean Feed</title>
+  <link rel="stylesheet" href="/src/popup.css">
+</head>
+<body>
+  <div class="pg-container">
+    <header class="pg-header">
+      <h1>🧹 Instagram Clean Feed</h1>
+      <p>Strict AI Content Filtering</p>
+    </header>
+
+    <main class="pg-main">
+      <div class="pg-card pg-summary-card">
+        <h2>Summary</h2>
+        <div class="pg-stats">
+          <div class="pg-stat-item">
+            <span class="pg-stat-value" id="posts-analyzed">0</span>
+            <span class="pg-stat-label">Posts Analyzed</span>
+          </div>
+          <div class="pg-stat-item">
+            <span class="pg-stat-value" id="posts-filtered">0</span>
+            <span class="pg-stat-label">Posts Filtered</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pg-card pg-mode-card">
+        <h2>Mode</h2>
+        <div class="pg-toggle-group">
+          <button class="pg-toggle pg-toggle--active" data-mode="strict">STRICT</button>
+          <button class="pg-toggle" data-mode="custom">CUSTOM</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="pg-footer">
+      <button class="pg-button pg-button--settings" id="open-settings">
+        ⚙️ Settings
+      </button>
+    </footer>
+  </div>
+
+  <script type="module" src="/src/popup.ts"></script>
+</body>
+</html>

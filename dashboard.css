@@ -1,0 +1,191 @@
+/* Instagram Clean Feed Dashboard Styles */
+
+/* Container */
+.df-container {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  width: 480px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+  overflow: hidden;
+  color: #1c1e21;
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
+}
+
+/* Header */
+.df-header {
+  padding: 20px 24px;
+  border-bottom: 1px solid #e5e6e8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.df-header h1 {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 0;
+  color: #1c1e21;
+}
+
+.df-button {
+  padding: 6px 12px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  background: white;
+  color: #1c1e21;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.df-button--close {
+  padding: 4px 8px;
+  font-size: 18px;
+  background: transparent;
+  border: none;
+  color: #8e8e93;
+}
+
+.df-button--close:hover {
+  color: #1c1e21;
+}
+
+.df-button--add {
+  background: #e4f5ff;
+  border-color: #9dcff8;
+  color: #1e56a0;
+}
+
+.df-button--add:hover {
+  background: #d6ecff;
+}
+
+.df-button--secondary {
+  background: #f8f9fa;
+  border-color: #ccc;
+  color: #65676b;
+}
+
+.df-button--secondary:hover {
+  background: #e9ecef;
+}
+
+/* Main content */
+.df-main {
+  flex: 1;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+/* Sections */
+.df-section {
+  margin-bottom: 24px;
+}
+
+.df-section h2 {
+  font-size: 14px;
+  font-weight: 600;
+  color: #36383f;
+  margin-top: 0;
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #f0f2f5;
+}
+
+/* Stats grid */
+.df-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 16px;
+}
+
+.df-stat-box {
+  background: #f8f9fa;
+  border-radius: 8px;
+  padding: 16px;
+  text-align: center;
+  border: 1px solid #eef2f5;
+}
+
+.df-stat-value {
+  font-size: 24px;
+  font-weight: 600;
+  color: #10a37f;
+  display: block;
+  margin-bottom: 4px;
+}
+
+.df-stat-value.negative {
+  color: #ff6b6b;
+}
+
+/* Mode config */
+.df-mode-config {
+  display: grid;
+  gap: 12px;
+}
+
+.df-config-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid #f0f2f5;
+}
+
+.df-config-item:last-child {
+  border-bottom: none;
+}
+
+.df-config-label {
+  font-size: 13px;
+  color: #65676b;
+}
+
+.df-config-value {
+  font-size: 13px;
+  color: #1c1e21;
+  font-weight: 500;
+}
+
+.df-config-value--on {
+  color: #10a37f;
+}
+
+.df-config-value--off {
+  color: #ff6b6b;
+}
+
+/* Accounts list */
+.df-accounts-list {
+  max-height: 200px;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+
+.df-accounts-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.df-accounts-list::-webkit-scrollbar-thumb {
+  background: #ddd;
+  border-radius: 3px;
+}
+
+/* Responsive */
+@media (max-width: 520px) {
+  .df-container {
+    margin: 8px;
+    width: auto;
+    border-radius: 8px;
+  }
+
+  .df-stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
