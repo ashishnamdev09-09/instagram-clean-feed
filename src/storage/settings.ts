@@ -1,4 +1,13 @@
-import { type, STORAGE_KEYS, type FilteringPreferences, type ClassificationResult, type PostMetadata, type FilterCategory, type FilterMode, type DetailedClassification, type FILTER_REASONS } from "./types";
+import {
+  type FilteringPreferences,
+  type ClassificationResult,
+  type PostMetadata,
+  type FilterCategory,
+  type FilterMode,
+  type STORAGE_KEYS,
+  type FILTER_REASONS,
+  type DetailedClassification,
+} from "../shared/types";
 
 // Default strict preferences
 export const DEFAULT_PREFS: FilteringPreferences = {
@@ -14,7 +23,6 @@ export const DEFAULT_PREFS: FilteringPreferences = {
   suggestive_threshold: 0.25,
 };
 
-// Load preferences from Chrome storage
 export async function loadPreferences(): Promise<FilteringPreferences> {
   try {
     const result = await chrome.storage.local.get([STORAGE_KEYS.preferences]);
@@ -28,8 +36,9 @@ export async function loadPreferences(): Promise<FilteringPreferences> {
   }
 }
 
-// Save preferences to Chrome storage
-export async function savePreferences(prefs: Partial<FilteringPreferences>): Promise<void> {
+export async function savePreferences(
+  prefs: Partial<FilteringPreferences>
+): Promise<void> {
   try {
     const current = await loadPreferences();
     const updated = { ...current, ...prefs };
@@ -40,7 +49,7 @@ export async function savePreferences(prefs: Partial<FilteringPreferences>): Pro
   }
 }
 
-// Blocked accounts management
+// Blocked accounts
 export type BlockedAccount = {
   username: string;
   reason: string;
@@ -59,19 +68,19 @@ export async function loadBlockedAccounts(): Promise<BlockedAccount[]> {
   }
 }
 
-export async function addBlockedAccount(username: string, reason: string): Promise<void> {
+export async function addBlockedAccount(
+  username: string,
+  reason: string
+): Promise<void> {
   const accounts = await loadBlockedAccounts();
-  // Avoid duplicates
   if (accounts.some((a) => a.username === username)) return;
-  const newAccount: BlockedAccount = {
-    username,
-    reason,
-    addedAt: Date.now(),
-  };
+  const newAccount: BlockedAccount = { username, reason, addedAt: Date.now() };
   await chrome.storage.local.set({ [BLOCKED_ACCOUNTS_KEY]: [...accounts, newAccount] });
 }
 
-export async function removeBlockedAccount(username: string): Promise<void> {
+export async function removeBlockedAccount(
+  username: string
+): Promise<void> {
   try {
     const accounts = await loadBlockedAccounts();
     const filtered = accounts.filter((a) => a.username !== username);
@@ -82,10 +91,10 @@ export async function removeBlockedAccount(username: string): Promise<void> {
   }
 }
 
-// Allowlist management
+// Allowlist
 export type AllowlistedItem = {
   id: string;
-  username: string; // or post URL
+  username: string;
   type: "account" | "hashtag" | "keyword";
   reason: string;
   addedAt: number;
@@ -103,7 +112,9 @@ export async function loadAllowlist(): Promise<AllowlistedItem[]> {
   }
 }
 
-export async function addToAllowlist(item: Omit<AllowlistedItem, "id" | "addedAt">): Promise<string> {
+export async function addToAllowlist(
+  item: Omit<AllowlistedItem, "id" | "addedAt">
+): Promise<string> {
   const items = await loadAllowlist();
   const newItem: AllowlistedItem = {
     ...item,
@@ -125,7 +136,7 @@ export async function removeFromAllowlist(itemId: string): Promise<void> {
   }
 }
 
-// Stats tracking
+// Stats
 export interface FilterStats {
   postsAnalyzed: number;
   postsFiltered: number;
@@ -172,31 +183,36 @@ export async function updateStats(updates: Partial<FilterStats>): Promise<void> 
   }
 }
 
-// Classification result utilities
+// Classification decision
 export function classifyDecision(
   prefs: FilteringPreferences,
   result: ClassificationResult
 ): { decision: "hide" | "allow"; reason: string } {
-  // If mode is STRICT, default to hide when uncertain
   if (prefs.mode === "STRICT") {
-    // Check gender/appearance filter
-    if (prefs.enable_gender_based && result.female_appearing_subject && result.subject_confidence >= prefs.gender_filter_threshold) {
-      return { decision: "hide", reason: FILTER_REASONS.GENDER_APPEARANCE };
+    if (
+      prefs.enable_gender_based &&
+      result.female_appearing_subject &&
+      result.subject_confidence >= prefs.gender_filter_threshold
+    ) {
+      return {
+        decision: "hide",
+        reason: FILTER_REASONS.GENDER_APPEARANCE,
+      };
     }
-    // Check nudity
-    if (prefs.enable_nudity_detection && result.nudity_score >= prefs.nudity_threshold) {
+    if (
+      prefs.enable_nudity_detection &&
+      result.nudity_score >= prefs.nudity_threshold
+    ) {
       return { decision: "hide", reason: FILTER_REASONS.NUDITY };
     }
-    // Check suggestive
-    if (prefs.enable_suggestive_detection && result.suggestive_score >= prefs.suggestive_threshold) {
+    if (
+      prefs.enable_suggestive_detection &&
+      result.suggestive_score >= prefs.suggestive_threshold
+    ) {
       return { decision: "hide", reason: FILTER_REASONS.SUGGESTIVE };
     }
-    // If none triggered, allow
     return { decision: "allow", reason: "Content passes strict filtering" };
   }
-
-  // CUSTOM mode - apply only enabled categories
-  // ... custom logic
   return { decision: "allow", reason: "Content passes filtering" };
 }
 
@@ -206,10 +222,12 @@ export function formatClassificationResult(
 ): DetailedClassification {
   return {
     ...result,
-    detected_faces: result.detected_people ? Math.floor(Math.random() * 5) + 1 : 0, // placeholder
+    detected_faces: result.detected_people
+      ? Math.floor(Math.random() * 5) + 1
+      : 0,
     total_people: result.detected_people ? 1 : 0,
     is_primary_subject: result.female_appearing_subject,
     is_group: false,
-    visual_features: [], // populated by classifier
+    visual_features: [],
   };
 }

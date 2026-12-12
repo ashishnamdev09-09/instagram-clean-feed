@@ -25,7 +25,7 @@ export interface FilteringPreferences {
   enable_reels_filtering: boolean;
   enable_explore_filtering: boolean;
   enable_suggested_posts_filtering: boolean;
-  gender_filter_threshold: number; // 0.0 - 1.0 confidence threshold
+  gender_filter_threshold: number;
   nudity_threshold: number;
   suggestive_threshold: number;
 }
@@ -49,7 +49,6 @@ export interface PostMetadata {
   timestamp: number;
 }
 
-// Detailed classification extends the base result
 export interface DetailedClassification
   extends ClassificationResult {
   detected_faces: number;
@@ -59,7 +58,29 @@ export interface DetailedClassification
   visual_features: string[];
 }
 
-// Storage keys
+export interface BlockedAccount {
+  username: string;
+  reason: string;
+  addedAt: number;
+}
+
+export interface AllowlistedItem {
+  id: string;
+  username: string;
+  type: "account" | "hashtag" | "keyword";
+  reason: string;
+  addedAt: number;
+}
+
+export interface FilterStats {
+  postsAnalyzed: number;
+  postsFiltered: number;
+  reelsFiltered: number;
+  accountsBlocked: number;
+  falsePositives: number;
+  lastUpdated: number;
+}
+
 export const STORAGE_KEYS = {
   preferences: "igf_preferences",
   blocked_accounts: "igf_blocked_accounts",
@@ -68,14 +89,12 @@ export const STORAGE_KEYS = {
   version: "igf_version",
 };
 
-// Classification confidence thresholds for STRICT mode
 export const DEFAULT_THRESHOLDS = {
-  gender_filter: 0.65, // lower = more aggressive (hide more)
+  gender_filter: 0.65,
   nudity: 0.15,
   suggestive: 0.25,
 };
 
-// Instagram surfaces to filter
 export const INSTAGRAM_SURFACES = {
   HOME_FEED: "home_feed",
   EXPLORE: "explore",
@@ -85,7 +104,6 @@ export const INSTAGRAM_SURFACES = {
   PROFILE: "profile",
 };
 
-// Reason strings for filtering
 export const FILTER_REASONS = {
   GENDER_APPEARANCE: "Strict filtering preference: gender/appearance content",
   NUDITY: "Strict filtering preference: explicit/nudity content",
