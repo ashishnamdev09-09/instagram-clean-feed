@@ -2,7 +2,7 @@ import {
   type ClassificationResult,
   type FilteringPreferences,
 } from "../shared/types";
-import type { ImageClassification, ClassifierOptions } from "./model-loader-types";
+import type { ClassifierOptions } from "./model-loader-types";
 
 export interface ModelMetadata {
   name: string;

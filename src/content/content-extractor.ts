@@ -8,24 +8,14 @@ import {
   type BlockedAccount,
 } from "../shared/types";
 
-// Filter reasons - defined inline to avoid import issues
-const FilterReasons = {
-  GENDER_APPEARANCE: "Strict filtering preference: gender/appearance content",
-  NUDITY: "Strict filtering preference: explicit/nudity content",
-  SUGGESTIVE: "Strict filtering preference: suggestive/thirst trap content",
-  REELS: "Strict filtering preference: Reels content",
-  EXPLORE: "Strict filtering preference: Explore recommendations",
-  SUGGESTED_POSTS: "Strict filtering preference: Suggested posts",
-  ALLOWLIST: "Allowlisted account/content",
-  FALSE_POSITIVE: "User-reported false positive",
-} as const;
+import { FILTER_REASONS } from "../shared/types";
 
 /**
  * Extract post metadata from a container element
  */
 export function extractPostMetadata(
   container: HTMLElement,
-  preferences: FilteringPreferences
+  _preferences: unknown
 ): PostMetadata {
   const postId = container.dataset.id || getPostId(container);
   const url = window.location.href;
@@ -229,7 +219,7 @@ export function applyStrictRules(
     if (result.subject_confidence >= prefs.gender_filter_threshold) {
       return {
         decision: "hide",
-        reason: FilterReasons.GENDER_APPEARANCE,
+        reason: FILTER_REASONS.GENDER_APPEARANCE,
         category: "gender_appearance",
       };
     }
@@ -239,7 +229,7 @@ export function applyStrictRules(
   if (prefs.enable_nudity_detection && result.nudity_score >= prefs.nudity_threshold) {
     return {
       decision: "hide",
-      reason: FilterReasons.NUDITY,
+      reason: FILTER_REASONS.NUDITY,
       category: "nudity",
     };
   }
@@ -247,7 +237,7 @@ export function applyStrictRules(
   if (prefs.enable_suggestive_detection && result.suggestive_score >= prefs.suggestive_threshold) {
     return {
       decision: "hide",
-      reason: FilterReasons.SUGGESTIVE,
+      reason: FILTER_REASONS.SUGGESTIVE,
       category: "suggestive",
     };
   }
@@ -264,8 +254,7 @@ export function applyStrictRules(
  * Format classification result into detailed format
  */
 export function formatClassificationResult(
-  result: ClassificationResult,
-  prefs: FilteringPreferences
+  result: ClassificationResult
 ): DetailedClassification {
   return {
     ...result,

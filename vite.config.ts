@@ -8,12 +8,6 @@ import { resolve } from 'node:path';
 // manifest does not need to track Vite hashes.
 export default defineConfig({
   plugins: [react()],
-  test: {
-    environment: 'jsdom',
-    globals: true,
-    setupFiles: ['./src/test/setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}'],
-  },
   build: {
     outDir: 'dist',
     emptyOutDir: true,

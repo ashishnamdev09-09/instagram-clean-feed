@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Instagram Clean Feed Dashboard</title>
-  <link rel="stylesheet" href="/src/dashboard.css">
+  <link rel="stylesheet" href="dashboard.css">
 </head>
 <body>
   <div class="df-container">
@@ -81,6 +81,24 @@
         <button class="df-button df-button--small df-button--add" id="add-blocked-account">
           Block Account
         </button>
+      </section>
+
+      <section class="df-section df-section--history">
+        <h2>Recent Filtering Activity</h2>
+        <div class="df-history-controls">
+          <button class="df-button df-button--small" id="clear-history">Clear History</button>
+        </div>
+        <div class="df-history-list" id="df-filter-history">
+          <!-- Populated by JS -->
+        </div>
+      </section>
+
+      <section class="df-section df-section--import">
+        <h2>Data Management</h2>
+        <div class="df-import-controls">
+          <button class="df-button df-button--small" id="export-settings">Export Settings</button>
+          <button class="df-button df-button--small" id="import-settings">Import Settings</button>
+        </div>
       </section>
     </main>
 

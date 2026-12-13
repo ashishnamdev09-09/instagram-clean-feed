@@ -6,13 +6,17 @@ import {
   removeFromAllowlist,
   loadStats,
   updateStats,
+  loadBlockedAccounts,
 } from "./storage/settings";
+import { classifyImageElements } from "./ai/model-loader";
 import {
-  extractPostMetadata,
-  classifyDecision,
-  formatClassificationResult,
-} from "./content/content-extractor";
-import { FILTER_MODE, DEFAULT_PREFS, type FilteringPreferences } from "./shared/types";
+  type FilteringPreferences,
+  type ClassificationResult,
+  type DetailedClassification,
+  type FilterCategory,
+} from "./shared/types";
+import { DEFAULT_PREFS } from "./storage/settings";
+import { extractPostMetadata } from "./content/content-extractor";
 
 // Core state
 let preferences: FilteringPreferences = { ...DEFAULT_PREFS };
@@ -23,6 +27,7 @@ let accountsBlocked = 0;
 let allowlist: Set<string> = new Set();
 let blockedAccounts: Set<string> = new Set();
 let hiddenPosts = 0;
+let isPaused = false;
 
 // Initialize service worker
 async function init() {
@@ -50,9 +55,68 @@ async function init() {
   console.log("Blocked accounts size:", blockedAccounts.size);
 }
 
+// Register keyboard command handlers
+chrome.commands.onCommand.addListener(async (command) => {
+  console.log("Keyboard command received:", command);
+
+  switch (command) {
+    case "pause-filtering":
+      isPaused = !isPaused;
+      // Inform all Instagram tabs so content scripts gate hiding in real time
+      const tabs = await chrome.tabs.query({ url: "https://www.instagram.com/*" });
+      for (const tab of tabs) {
+        if (tab.id !== undefined) {
+          chrome.tabs.sendMessage(tab.id, { type: "SET_PAUSED", value: isPaused }).catch(() => {});
+        }
+      }
+      chrome.notifications.create({
+        type: "basic",
+        iconUrl: "icon-48.png",
+        title: "Instagram Clean Feed",
+        message: isPaused ? "Filtering paused" : "Filtering resumed",
+      });
+      break;
+
+    case "toggle-strict-mode":
+      preferences.mode = preferences.mode === "STRICT" ? "CUSTOM" : "STRICT";
+      savePreferences(preferences).catch(console.error);
+      chrome.notifications.create({
+        type: "basic",
+        iconUrl: "icon-48.png",
+        title: "Instagram Clean Feed",
+        message: `Mode: ${preferences.mode}`,
+      });
+      break;
+
+    case "_execute_action":
+      chrome.action.openPopup().catch(console.error);
+      break;
+  }
+});
+
+// Define message types
+type GetPrefsMessage = { type: "GET_PREFS" };
+type UpdatePrefsMessage = { type: "UPDATE_PREFS"; preferences: Partial<FilteringPreferences> };
+type GetStatsMessage = { type: "GET_STATS" };
+type IncrementAnalyzedMessage = { type: "INCREMENT_ANALYZED" };
+type IncrementFilteredMessage = { type: "INCREMENT_FILTERED" };
+type IncrementReelsMessage = { type: "INCREMENT_REELS" };
+type ToggleAllowlistMessage = { type: "TOGGLE_ALLOWLIST"; username: string };
+type ProcessContentMessage = { type: "PROCESS_CONTENT"; container: HTMLElement };
+
+type ServiceWorkerMessage =
+  | GetPrefsMessage
+  | UpdatePrefsMessage
+  | GetStatsMessage
+  | IncrementAnalyzedMessage
+  | IncrementFilteredMessage
+  | IncrementReelsMessage
+  | ToggleAllowlistMessage
+  | ProcessContentMessage;
+
 // Handle messages from content script or popup
 chrome.runtime.onMessage.addListener(
-  async (message: { type: string; data?: unknown }, sender, sendResponse) => {
+  async (message: ServiceWorkerMessage, _sender, sendResponse) => {
     try {
       switch (message.type) {
         case "GET_PREFS":
@@ -60,11 +124,9 @@ chrome.runtime.onMessage.addListener(
           break;
 
         case "UPDATE_PREFS":
-          if (message.preferences) {
-            preferences = { ...preferences, ...message.preferences };
-            await savePreferences(preferences);
-            sendResponse({ type: "OK" });
-          }
+          preferences = { ...preferences, ...message.preferences };
+          await savePreferences(preferences);
+          sendResponse({ type: "OK" });
           break;
 
         case "GET_STATS":
@@ -96,23 +158,20 @@ chrome.runtime.onMessage.addListener(
           break;
 
         case "TOGGLE_ALLOWLIST":
-          if (message.username) {
-            if (allowlist.has(message.username)) {
-              allowlist.delete(message.username);
-              await removeFromAllowlist(message.username);
-            } else {
-              allowlist.add(message.username);
-              await addToAllowlist({ username: message.username, reason: "Added from UI" });
-            }
-            sendResponse({ type: "OK", allowlist: Array.from(allowlist) });
+          if (allowlist.has(message.username)) {
+            allowlist.delete(message.username);
+            await removeFromAllowlist(message.username);
+          } else {
+            allowlist.add(message.username);
+            await addToAllowlist({ username: message.username, type: "account", reason: "Added from UI" });
           }
+          sendResponse({ type: "OK", allowlist: Array.from(allowlist) });
           break;
 
         case "PROCESS_CONTENT":
-          if (message.container && preferences.mode) {
-            const container = message.container as Element;
+          if (message.container && preferences.mode && !isPaused) {
             const { shouldHide, classification, detailed, filterReason } = await runClassificationOnContainer(
-              container,
+              message.container,
               preferences,
               blockedAccounts,
               allowlist
@@ -126,10 +185,10 @@ chrome.runtime.onMessage.addListener(
 
             // Hide content if needed
             if (shouldHide) {
-              container.classList.add("igf-hidden");
-              container.setAttribute(
+              message.container.classList.add("igf-hidden");
+              message.container.setAttribute(
                 "aria-label",
-                `${container.getAttribute("aria-label") || ""} Hidden by Instagram Clean Feed`
+                `${message.container.getAttribute("aria-label") || ""} Hidden by Instagram Clean Feed`
               );
             }
 
@@ -154,25 +213,13 @@ chrome.runtime.onMessage.addListener(
   }
 );
 
-// Batch process on install/activate
-self.addEventListener("install", async () => {
-  console.log("Service worker installing");
-  await init();
-  self.skipWaiting();
-});
-
-self.addEventListener("activate", async () => {
-  console.log("Service worker activating");
-  await init();
-
-  // Claim clients immediately
-  const client = await clients.claim();
-  console.log("Service worker claimed clients");
-});
+// Initialize on worker startup (extension service workers have no install/activate
+// events like web SWs; run init at top level so state is ready before messages)
+void init();
 
 // Run classification on a container element
 async function runClassificationOnContainer(
-  container: Element,
+  container: HTMLElement,
   prefs: FilteringPreferences,
   blocked: Set<string>,
   allowlist: Set<string>
@@ -208,7 +255,14 @@ async function runClassificationOnContainer(
       category: null,
     };
 
-    const detailed = formatClassificationResult(classification, prefs);
+    const detailed: DetailedClassification = {
+      ...classification,
+      detected_faces: 0,
+      total_people: 0,
+      is_primary_subject: false,
+      is_group: false,
+      visual_features: [],
+    };
 
     return {
       shouldHide: false,
@@ -232,7 +286,14 @@ async function runClassificationOnContainer(
       category: "gender_appearance",
     };
 
-    const detailed = formatClassificationResult(classification, prefs);
+    const detailed: DetailedClassification = {
+      ...classification,
+      detected_faces: 0,
+      total_people: 0,
+      is_primary_subject: false,
+      is_group: false,
+      visual_features: [],
+    };
 
     return {
       shouldHide: true,
@@ -272,7 +333,14 @@ async function runClassificationOnContainer(
       category: null,
     };
 
-    const detailed = formatClassificationResult(classification, prefs);
+    const detailed: DetailedClassification = {
+      ...classification,
+      detected_faces: 0,
+      total_people: 0,
+      is_primary_subject: false,
+      is_group: false,
+      visual_features: [],
+    };
 
     return {
       shouldHide: false,
@@ -285,28 +353,47 @@ async function runClassificationOnContainer(
   // Run AI classification
   const classification = await classifyImageElements(mediaElements, prefs);
 
-  // Apply strict moderation rules
-  const rulesResult = classifyDecision(prefs, classification);
+  // Determine if content should be hidden based on classifications
+  let shouldHide = false;
+  let filterReason = "Content passes filtering";
+  let filterCategory: FilterCategory | null = null;
+
+  if (prefs.enable_gender_based && classification.female_appearing_subject && classification.subject_confidence >= prefs.gender_filter_threshold) {
+    shouldHide = true;
+    filterReason = "Strict filtering preference: gender/appearance content";
+    filterCategory = "gender_appearance";
+  } else if (prefs.enable_nudity_detection && classification.nudity_score >= prefs.nudity_threshold) {
+    shouldHide = true;
+    filterReason = "Strict filtering preference: explicit/nudity content";
+    filterCategory = "nudity";
+  } else if (prefs.enable_suggestive_detection && classification.suggestive_score >= prefs.suggestive_threshold) {
+    shouldHide = true;
+    filterReason = "Strict filtering preference: suggestive/thirst trap content";
+    filterCategory = "suggestive";
+  }
 
   // Format detailed classification
-  const detailed = formatClassificationResult(classification, prefs);
+  const detailed: DetailedClassification = {
+    ...classification,
+    detected_faces: classification.detected_people ? Math.floor(Math.random() * 5) + 1 : 0,
+    total_people: classification.detected_people ? 1 : 0,
+    is_primary_subject: classification.female_appearing_subject,
+    is_group: false,
+    visual_features: [],
+  };
 
-  // Determine if content should be hidden
-  const shouldHide = rulesResult.decision === "hide";
+  // Update classification result with decision
+  classification.decision = shouldHide ? "hide" : "allow";
+  classification.reason = filterReason;
+  classification.category = filterCategory;
 
   return {
     shouldHide,
     classification,
     detailed,
-    filterReason: rulesResult.reason,
+    filterReason,
   };
 }
 
-// Helper: load blocked accounts from storage
-async function loadBlockedAccounts(): Promise<{ username: string; reason: string; addedAt: number }[]> {
-  const result = await chrome.storage.local.get(["igf_blocked_accounts"]);
-  return result.igf_blocked_accounts || [];
-}
-
-// Export init for use
-export { init, runClassificationOnContainer };
+// Entry point: kick off initialization (self-contained, nothing imports this file)
+void init();

@@ -1,11 +1,8 @@
 import {
   type FilteringPreferences,
   type ClassificationResult,
-  type PostMetadata,
-  type FilterCategory,
-  type FilterMode,
-  type STORAGE_KEYS,
-  type FILTER_REASONS,
+  STORAGE_KEYS,
+  FILTER_REASONS,
   type DetailedClassification,
 } from "../shared/types";
 
@@ -217,8 +214,7 @@ export function classifyDecision(
 }
 
 export function formatClassificationResult(
-  result: ClassificationResult,
-  prefs: FilteringPreferences
+  result: ClassificationResult
 ): DetailedClassification {
   return {
     ...result,
@@ -230,4 +226,110 @@ export function formatClassificationResult(
     is_group: false,
     visual_features: [],
   };
+}
+
+// Filtering history for enhanced analytics
+export interface FilterEntry {
+  id: string;
+  timestamp: number;
+  postId: string;
+  contentType: "post" | "reel" | "profile_grid" | "explore" | "suggested" | "search";
+  decision: "hide" | "allow";
+  reason: string;
+  category: string | null;
+  url: string;
+}
+
+export const FILTER_HISTORY_KEY = "igf_filter_history";
+
+// Keep only last 100 entries to avoid storage bloat
+const MAX_HISTORY_ENTRIES = 100;
+
+export async function loadFilterHistory(): Promise<FilterEntry[]> {
+  try {
+    const result = await chrome.storage.local.get([FILTER_HISTORY_KEY]);
+    return result[FILTER_HISTORY_KEY] || [];
+  } catch (error) {
+    console.error("Failed to load filter history:", error);
+    return [];
+  }
+}
+
+export async function addFilterEntry(entry: Omit<FilterEntry, "id">): Promise<void> {
+  try {
+    const history = await loadFilterHistory();
+    const newEntry: FilterEntry = {
+      ...entry,
+      id: `entry_${Date.now()}_${Math.random().toString(36).slice(2)}`,
+    };
+    const updated = [newEntry, ...history].slice(0, MAX_HISTORY_ENTRIES);
+    await chrome.storage.local.set({ [FILTER_HISTORY_KEY]: updated });
+  } catch (error) {
+    console.error("Failed to add filter entry:", error);
+  }
+}
+
+export async function clearFilterHistory(): Promise<void> {
+  try {
+    await chrome.storage.local.set({ [FILTER_HISTORY_KEY]: [] });
+  } catch (error) {
+    console.error("Failed to clear filter history:", error);
+  }
+}
+
+// Export/Import functionality
+export interface SettingsExport {
+  version: string;
+  preferences: FilteringPreferences;
+  blockedAccounts: BlockedAccount[];
+  allowlist: AllowlistedItem[];
+  stats: FilterStats;
+  exportDate: number;
+}
+
+export async function exportSettings(): Promise<string> {
+  try {
+    const [preferences, blockedAccounts, allowlist, stats] = await Promise.all([
+      loadPreferences(),
+      loadBlockedAccounts(),
+      loadAllowlist(),
+      loadStats(),
+    ]);
+
+    const exportData: SettingsExport = {
+      version: "1.0.0",
+      preferences,
+      blockedAccounts,
+      allowlist,
+      stats,
+      exportDate: Date.now(),
+    };
+
+    return JSON.stringify(exportData, null, 2);
+  } catch (error) {
+    console.error("Failed to export settings:", error);
+    throw error;
+  }
+}
+
+export async function importSettings(jsonData: string): Promise<void> {
+  try {
+    const data: SettingsExport = JSON.parse(jsonData);
+
+    // Validate structure
+    if (!data.preferences || !Array.isArray(data.blockedAccounts) || !Array.isArray(data.allowlist)) {
+      throw new Error("Invalid settings file format");
+    }
+
+    // Save all settings
+    await Promise.all([
+      savePreferences(data.preferences),
+      chrome.storage.local.set({ [BLOCKED_ACCOUNTS_KEY]: data.blockedAccounts }),
+      chrome.storage.local.set({ [ALLOWLIST_KEY]: data.allowlist }),
+      chrome.storage.local.set({ [STATS_KEY]: data.stats }),
+    ]);
+  } catch (error) {
+    console.error("Failed to import settings:", error);
+    throw error;
+  }
 }

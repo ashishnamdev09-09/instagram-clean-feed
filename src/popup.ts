@@ -1,22 +1,16 @@
-import {
-  type FilteringPreferences,
-  type FilterMode,
-  type STORAGE_KEYS,
-  type FilterStats,
-  loadPreferences,
-  savePreferences,
-  loadStats,
-  updateStats,
-  type BlockedAccount,
-} from "../shared/types";
+import { loadPreferences, savePreferences, loadStats, DEFAULT_PREFS } from "./storage/settings";
+import { type FilteringPreferences, type FilterMode } from "./shared/types";
 
-// DOM elements
+// DOM Elements
 const modeToggles = document.querySelectorAll<HTMLElement>(".pg-toggle");
 const strictToggle = document.querySelector<HTMLElement>('.pg-toggle[data-mode="strict"]');
 const customToggle = document.querySelector<HTMLElement>('.pg-toggle[data-mode="custom"]');
 const openSettingsBtn = document.getElementById("open-settings");
 const postsAnalyzedEl = document.getElementById("posts-analyzed");
 const postsFilteredEl = document.getElementById("posts-filtered");
+
+// State
+let preferences: FilteringPreferences = { ...DEFAULT_PREFS };
 
 // Initialize
 async function init() {
@@ -37,28 +31,19 @@ async function init() {
   });
 
   // Open settings
-  openSettingsBtn?.addEventListener("click", () => {
-    chrome.runtime.openOptionsPage?.();
-  });
+  if (openSettingsBtn) {
+    openSettingsBtn.addEventListener("click", () => {
+      chrome.runtime.openOptionsPage?.();
+    });
+  }
 }
 
 /**
  * Toggle between STRICT and CUSTOM modes
  */
 function toggleMode(mode: FilterMode) {
-  if (mode === "strict") {
-    strictToggle.classList.add("pg-toggle--active");
-    strictToggle.classList.remove("pg-toggle--active", "pg-toggle--active" === "strict" ? "pg-toggle--active" : "");
-    customToggle.classList.remove("pg-toggle--active");
-    customToggle.classList.add("pg-toggle--active", "custom" === "strict" ? "pg-toggle--active" : "");
-    savePreferences({ mode: "STRICT" });
-  } else {
-    customToggle.classList.add("pg-toggle--active");
-    customToggle.classList.remove("pg-toggle--active", "custom" === "strict" ? "pg-toggle--active" : "");
-    strictToggle.classList.remove("pg-toggle--active");
-    strictToggle.classList.add("pg-toggle--active", "strict" === "custom" ? "pg-toggle--active" : "");
-    savePreferences({ mode: "CUSTOM" });
-  }
+  preferences.mode = mode;
+  savePreferences({ mode });
 
   updateModeUI(mode);
 }
@@ -68,25 +53,23 @@ function toggleMode(mode: FilterMode) {
  */
 function updateModeUI(mode: FilterMode) {
   if (mode === "STRICT") {
-    strictToggle.classList.add("pg-toggle--active");
-    strictToggle.classList.remove("pg-toggle");
-    customToggle.classList.remove("pg-toggle--active");
+    strictToggle?.classList.add("pg-toggle--active");
+    customToggle?.classList.remove("pg-toggle--active");
   } else {
-    customToggle.classList.add("pg-toggle--active");
-    customToggle.classList.remove("pg-toggle");
-    strictToggle.classList.remove("pg-toggle--active");
+    customToggle?.classList.add("pg-toggle--active");
+    strictToggle?.classList.remove("pg-toggle--active");
   }
 }
 
 /**
  * Update stats UI
  */
-function updateStatsUI(stats: FilterStats) {
+function updateStatsUI(stats: { postsAnalyzed: number; postsFiltered: number }) {
   if (postsAnalyzedEl) {
-    postsAnalyzedEl.textContent = stats.postsAnalyzed?.toString() || "0";
+    postsAnalyzedEl.textContent = (stats.postsAnalyzed || 0).toString();
   }
   if (postsFilteredEl) {
-    postsFilteredEl.textContent = stats.postsFiltered?.toString() || "0";
+    postsFilteredEl.textContent = (stats.postsFiltered || 0).toString();
   }
 }
 

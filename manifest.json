@@ -1,0 +1,65 @@
+{
+  "manifest_version": 3,
+  "name": "Instagram Clean Feed",
+  "version": "1.0.0",
+  "description": "Strict AI content filtering for Instagram Web (local processing only)",
+  "icons": {
+    "16": "icon-16.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Instagram Clean Feed"
+  },
+  "background": {
+    "service_worker": "service-worker.js"
+  },
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "notifications"
+  ],
+  "host_permissions": [
+    "https://www.instagram.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://www.instagram.com/*"],
+      "js": ["content-script.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "chrome_url_overrides": {
+    "newtab": "dashboard.html"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+O",
+        "mac": "Option+O"
+      },
+      "description": "Open Instagram Clean Feed popup"
+    },
+    "pause-filtering": {
+      "suggested_key": {
+        "default": "Alt+P",
+        "mac": "Option+P"
+      },
+      "description": "Pause filtering temporarily"
+    },
+    "toggle-strict-mode": {
+      "suggested_key": {
+        "default": "Alt+S",
+        "mac": "Option+S"
+      },
+      "description": "Toggle between Strict and Custom mode"
+    }
+  },
+  "options_page": "dashboard.html",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  }
+}

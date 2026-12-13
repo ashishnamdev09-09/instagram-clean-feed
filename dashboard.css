@@ -161,6 +161,25 @@
   color: #ff6b6b;
 }
 
+/* Toggle buttons */
+.pg-toggle {
+  padding: 8px 16px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: white;
+  color: #1c1e21;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.pg-toggle--active {
+  background: #e4f5ff;
+  border-color: #9dcff8;
+  color: #1e56a0;
+}
+
 /* Accounts list */
 .df-accounts-list {
   max-height: 200px;
@@ -188,4 +207,72 @@
   .df-stats-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* History section */
+.df-history-controls {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
+.df-history-list {
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid #eef2f5;
+  border-radius: 8px;
+  background: #fafafa;
+}
+
+.df-history-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.df-history-list::-webkit-scrollbar-thumb {
+  background: #ddd;
+  border-radius: 3px;
+}
+
+.df-history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 12px 16px;
+  border-bottom: 1px solid #f0f2f5;
+  font-size: 13px;
+}
+
+.df-history-item:last-child {
+  border-bottom: none;
+}
+
+.df-history-reason {
+  display: inline-block;
+  padding: 2px 8px;
+  background: #fff3e0;
+  border-radius: 4px;
+  font-size: 11px;
+  color: #e65100;
+  margin-right: 8px;
+}
+
+.df-history-time {
+  color: #65676b;
+  font-size: 11px;
+}
+
+.df-history-hidden .df-history-reason {
+  background: #ffebee;
+  color: #c62828;
+}
+
+.df-history-allow .df-history-reason {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+
+/* Import/Export section */
+.df-import-controls {
+  display: flex;
+  gap: 8px;
 }

@@ -2,18 +2,12 @@ import {
   type FilteringPreferences,
   type ClassificationResult,
   type PostMetadata,
+  type DetailedClassification,
 } from "../shared/types";
 import {
-  type BlockedAccount,
-  type AllowlistedItem,
-} from "../storage/settings";
-import {
-  extractPostMetadata,
   detectContentType,
   extractMediaElements,
   extractUsername,
-  isAllowlistedAccount,
-  isBlockedAccount,
   applyStrictRules,
   formatClassificationResult,
 } from "./content-extractor";
@@ -21,7 +15,7 @@ import {
 import { classifyImageElements } from "../ai/model-loader";
 
 // WeakMap for tracking processed elements to avoid reprocessing
-const processedElements = new WeakMap<Element, boolean>();
+const processedElements = new WeakMap<HTMLElement, boolean>();
 
 // Instagram selectors - abstraction layer for DOM stability
 export const INSTAGRAM_SELECTORS = {
@@ -52,7 +46,7 @@ export const INSTAGRAM_SELECTORS = {
 
 // Content type detectors using selectors
 export function detectContentTypeFromElement(
-  element: Element
+  element: HTMLElement
 ): "post" | "reel" | "profile_grid" | "explore" | "suggested" | "search" | "account" | null {
   // Check for reel
   if (element.closest(INSTAGRAM_SELECTORS.REEL_CONTAINER)) {
@@ -90,8 +84,8 @@ export function detectContentTypeFromElement(
 
 // Extract post metadata with selector-aware logic
 export function extractPostMetadataSecure(
-  container: Element,
-  preferences: FilteringPreferences
+  container: HTMLElement,
+  _preferences: unknown
 ): PostMetadata {
   // Use the selector-aware post ID extraction
   const postId = container.dataset.id || extractPostIdWithSelectors(container);
@@ -108,7 +102,7 @@ export function extractPostMetadataSecure(
 }
 
 // Extract post ID using multiple selector strategies
-function extractPostIdWithSelectors(container: Element): string {
+function extractPostIdWithSelectors(container: HTMLElement): string {
   // Try data-testid first (most stable)
   const testId = container.getAttribute("data-testid");
   if (testId) {
@@ -143,7 +137,7 @@ function extractPostIdWithSelectors(container: Element): string {
 
 // Extract username using selector-aware methods
 export function extractUsernameSecure(
-  container: Element,
+  container: HTMLElement,
   blockedAccounts: Set<string>,
   allowlist: Set<string>
 ): { username: string | null; isBlocked: boolean; isAllowlisted: boolean } {
@@ -161,7 +155,7 @@ export function extractUsernameSecure(
 
 // Run classification on media elements from a container
 export async function runClassificationOnContainer(
-  container: Element,
+  container: HTMLElement,
   preferences: FilteringPreferences,
   blockedAccounts: Set<string>,
   allowlist: Set<string>
@@ -199,7 +193,7 @@ export async function runClassificationOnContainer(
       category: null,
     };
 
-    const detailed = formatClassificationResult(classification, preferences);
+    const detailed = formatClassificationResult(classification);
 
     return {
       shouldHide: false,
@@ -213,8 +207,33 @@ export async function runClassificationOnContainer(
     };
   }
 
-  // Skip blocked accounts check for now - will be handled separately
-  // The actual blocking will be done by applyModerationRules
+  // Check if account is blocked
+  if (isBlocked) {
+    const classification: ClassificationResult = {
+      content_type: postMetadata.contentType,
+      detected_people: false,
+      female_appearing_subject: false,
+      subject_confidence: 0,
+      nudity_score: 1.0,
+      suggestive_score: 0,
+      decision: "hide",
+      reason: "Blocked account",
+      category: "gender_appearance",
+    };
+
+    const detailed = formatClassificationResult(classification);
+
+    return {
+      shouldHide: true,
+      classification,
+      detailed,
+      filterReason: "Blocked account",
+      postMetadata,
+      username,
+      isBlocked: true,
+      isAllowlisted: false,
+    };
+  }
 
   // Extract media elements for classification
   const mediaElements = extractMediaElements(container);
@@ -233,7 +252,7 @@ export async function runClassificationOnContainer(
       category: null,
     };
 
-    const detailed = formatClassificationResult(classification, preferences);
+    const detailed = formatClassificationResult(classification);
 
     return {
       shouldHide: false,
@@ -257,7 +276,7 @@ export async function runClassificationOnContainer(
   const rulesResult = applyStrictRules(preferences, classification);
 
   // Format detailed classification
-  const detailed = formatClassificationResult(classification, preferences);
+  const detailed = formatClassificationResult(classification);
 
   // Determine if content should be hidden
   const shouldHide = rulesResult.decision === "hide";
@@ -274,238 +293,32 @@ export async function runClassificationOnContainer(
   };
 }
 
-// Create a MutationObserver configuration
-export function createMutationObserverConfig(): MutationObserverInit {
-  return {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: ["class", "style", "data-testid"],
-  };
-}
+// Result shape returned by runClassificationOnContainer
+export type ContainerResult = Awaited<ReturnType<typeof runClassificationOnContainer>>;
 
-// Create an IntersectionObserver configuration
-export function createIntersectionObserverConfig(): IntersectionObserverInit {
-  return {
-    root: null,
-    rootMargin: "0px 0px 0px 0px",
-    threshold: 0.1,
-  };
-}
+// Callback invoked after a container has been classified. The callback owns all
+// side effects (hiding, stats, history) so callers can gate them (e.g. pause).
+export type ProcessedCallback = (
+  postMetadata: PostMetadata,
+  shouldHide: boolean,
+  container: HTMLElement,
+  result: ContainerResult
+) => void;
 
-// Observer factory for home feed
-export function createHomeFeedObserver(
-  onContentProcessed: (postMetadata: PostMetadata, shouldHide: boolean) => void,
-  preferences: FilteringPreferences,
-  blockedAccounts: Set<string>,
-  allowlist: Set<string>
-): MutationObserver {
-  const observer = new MutationObserver((mutations) => {
-    let shouldProcess = false;
-
-    for (const mutation of mutations) {
-      if (mutation.addedNodes) {
-        for (const node of mutation.addedNodes) {
-          if (node.nodeType === Node.ELEMENT_NODE) {
-            const element = node as Element;
-            // Check if this is a post container
-            if (element.matches(INSTAGRAM_SELECTORS.POST_CONTAINER) ||
-                element.closest(INSTAGRAM_SELECTORS.POST_CONTAINER)) {
-              shouldProcess = true;
-              break;
-            }
-            // Check for reels
-            if (element.matches(INSTAGRAM_SELECTORS.REEL_CONTAINER) ||
-                element.closest(INSTAGRAM_SELECTORS.REEL_CONTAINER)) {
-              shouldProcess = true;
-              break;
-            }
-          }
-        }
-        if (shouldProcess) break;
-      }
-    }
-
-    if (shouldProcess) {
-      // Process all post containers in the feed
-      const postContainers = document.querySelectorAll(
-        INSTAGRAM_SELECTORS.POST_CONTAINER + ", " + INSTAGRAM_SELECTORS.REEL_CONTAINER
-      );
-
-      for (const container of postContainers) {
-        // Skip already processed elements
-        if (processedElements.has(container)) continue;
-
-        const result = runClassificationOnContainer(
-          container,
-          preferences,
-          blockedAccounts,
-          allowlist
-        );
-
-        // Mark as processed
-        processedElements.set(container, true);
-
-        // Call handler
-        onContentProcessed(result.postMetadata, result.shouldHide);
-
-        // Hide content if needed
-        if (result.shouldHide) {
-          hideContent(container);
-        }
-      }
-    }
-  });
-
-  return observer;
-}
-
-// Observer factory for explore page
-export function createExploreObserver(
-  onContentProcessed: (postMetadata: PostMetadata, shouldHide: boolean) => void,
-  preferences: FilteringPreferences,
-  blockedAccounts: Set<string>,
-  allowlist: Set<string>
-): MutationObserver {
-  const observer = new MutationObserver((mutations) => {
-    // Process explore articles
-    const exploreArticles = document.querySelectorAll(
-      INSTAGRAM_SELECTORS.EXPLORE_ARTICLE
-    );
-
-    for (const article of exploreArticles) {
-      if (processedElements.has(article)) continue;
-
-      const result = runClassificationOnContainer(
-        article,
-        preferences,
-        blockedAccounts,
-        allowlist
-      );
-
-      processedElements.set(article, true);
-
-      onContentProcessed(result.postMetadata, result.shouldHide);
-
-      if (result.shouldHide) {
-        hideContent(article);
-      }
-    }
-  });
-
-  return observer;
-}
-
-// Observer factory for reels
-export function createReelsObserver(
-  onContentProcessed: (postMetadata: PostMetadata, shouldHide: boolean) => void,
-  preferences: FilteringPreferences,
-  blockedAccounts: Set<string>,
-  allowlist: Set<string>
-): MutationObserver {
-  const observer = new MutationObserver((mutations) => {
-    // Process reel containers
-    const reelContainers = document.querySelectorAll(
-      INSTAGRAM_SELECTORS.REEL_CONTAINER
-    );
-
-    for (const reel of reelContainers) {
-      if (processedElements.has(reel)) continue;
-
-      const result = runClassificationOnContainer(
-        reel,
-        preferences,
-        blockedAccounts,
-        allowlist
-      );
-
-      processedElements.set(reel, true);
-
-      onContentProcessed(result.postMetadata, result.shouldHide);
-
-      if (result.shouldHide) {
-        hideContent(reel);
-      }
-    }
-  });
-
-  return observer;
-}
-
-// Observer factory for suggested posts
-export function createSuggestedPostsObserver(
-  onContentProcessed: (postMetadata: PostMetadata, shouldHide: boolean) => void,
-  preferences: FilteringPreferences,
-  blockedAccounts: Set<string>,
-  allowlist: Set<string>
-): MutationObserver {
-  const observer = new MutationObserver((mutations) => {
-    // Process suggested posts
-    const suggestedPosts = document.querySelectorAll(
-      INSTAGRAM_SELECTORS.SUGGESTED_POST
-    );
-
-    for (const post of suggestedPosts) {
-      if (processedElements.has(post)) continue;
-
-      const result = runClassificationOnContainer(
-        post,
-        preferences,
-        blockedAccounts,
-        allowlist
-      );
-
-      processedElements.set(post, true);
-
-      onContentProcessed(result.postMetadata, result.shouldHide);
-
-      if (result.shouldHide) {
-        hideContent(post);
-      }
-    }
-  });
-
-  return observer;
-}
-
-// Hide content by adding hidden class and aria-label
-export function hideContent(container: Element): void {
-  // Add hidden class
-  container.classList.add("igf-hidden");
-
-  // Add aria-label for accessibility
-  const existingLabel = container.getAttribute("aria-label");
-  container.setAttribute(
-    "aria-label",
-    `${existingLabel ? existingLabel + " " : ""}Hidden by Instagram Clean Feed`
-  );
-
-  // Optionally remove from DOM after delay (commented out for user control)
-  // setTimeout(() => {
-  //   container.style.display = "none";
-  // }, 300);
-}
-
-// Reset processed elements tracking (called when navigating)
-export function resetProcessedElements(): void {
-  processedElements.clear();
-}
-
-// Batch process new content entering the DOM
-export async function batchProcessNewContent(
+// Scan the document for unprocessed content containers and classify each one.
+export async function processAllContainers(
   preferences: FilteringPreferences,
   blockedAccounts: Set<string>,
   allowlist: Set<string>,
-  onProcessed: (postMetadata: PostMetadata, shouldHide: boolean) => void
+  onProcessed: ProcessedCallback
 ): Promise<void> {
-  // Collect all potential content containers
+  // Collect all potential content containers that might have been added
   const allContainers = [
-    ...document.querySelectorAll(INSTAGRAM_SELECTORS.POST_CONTAINER),
-    ...document.querySelectorAll(INSTAGRAM_SELECTORS.REEL_CONTAINER),
-    ...document.querySelectorAll(INSTAGRAM_SELECTORS.EXPLORE_ARTICLE),
-    ...document.querySelectorAll(INSTAGRAM_SELECTORS.SUGGESTED_POST),
-    ...document.querySelectorAll(INSTAGRAM_SELECTORS.SEARCH_RESULT),
-    ...document.querySelectorAll(INSTAGRAM_SELECTORS.PROFILE_CONTAINER),
+    ...document.querySelectorAll<HTMLElement>(INSTAGRAM_SELECTORS.POST_CONTAINER),
+    ...document.querySelectorAll<HTMLElement>(INSTAGRAM_SELECTORS.REEL_CONTAINER),
+    ...document.querySelectorAll<HTMLElement>(INSTAGRAM_SELECTORS.EXPLORE_ARTICLE),
+    ...document.querySelectorAll<HTMLElement>(INSTAGRAM_SELECTORS.SUGGESTED_POST),
+    ...document.querySelectorAll<HTMLElement>(INSTAGRAM_SELECTORS.SEARCH_RESULT),
   ];
 
   for (const container of allContainers) {
@@ -520,13 +333,40 @@ export async function batchProcessNewContent(
       );
 
       processedElements.set(container, true);
-      onProcessed(result.postMetadata, result.shouldHide);
-
-      if (result.shouldHide) {
-        hideContent(container);
-      }
+      onProcessed(result.postMetadata, result.shouldHide, container, result);
     } catch (error) {
       console.error("Error processing content container:", error);
     }
   }
 }
+
+// Create a MutationObserver that re-scans for content containers on DOM
+// changes. Call observer.observe(document.body, { childList: true, subtree: true })
+// to start it.
+export function createBatchProcessor(
+  preferences: FilteringPreferences,
+  blockedAccounts: Set<string>,
+  allowlist: Set<string>,
+  onProcessed: ProcessedCallback
+): MutationObserver {
+  return new MutationObserver(() => {
+    void processAllContainers(preferences, blockedAccounts, allowlist, onProcessed);
+  });
+}
+
+// Hide content by adding hidden class and aria-label
+export function hideContent(container: HTMLElement): void {
+  // Add hidden class
+  container.classList.add("igf-hidden");
+
+  // Add aria-label for accessibility
+  const existingLabel = container.getAttribute("aria-label");
+  container.setAttribute(
+    "aria-label",
+    `${existingLabel ? existingLabel + " " : ""}Hidden by Instagram Clean Feed`
+  );
+}
+
+// Note: WeakMap cannot be truly cleared. The processedElements
+// tracking is scoped to the document lifecycle. For navigation resets,
+// the WeakMap entries will be garbage collected when elements are removed.

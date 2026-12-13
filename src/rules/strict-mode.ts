@@ -2,8 +2,7 @@ import {
   type FilteringPreferences,
   type ClassificationResult,
   type FilterCategory,
-  type FilterMode,
-  type FILTER_REASONS,
+  FILTER_REASONS,
 } from "../shared/types";
 
 export function applyStrictRules(
@@ -24,7 +23,7 @@ export function applyStrictRules(
       return {
         decision: "hide",
         reason: FILTER_REASONS.GENDER_APPEARANCE,
-        category: "gender_appearance" as FilterCategory,
+        category: "gender_appearance",
       };
     }
   }
@@ -34,7 +33,7 @@ export function applyStrictRules(
     return {
       decision: "hide",
       reason: FILTER_REASONS.NUDITY,
-      category: "nudity" as FilterCategory,
+      category: "nudity",
     };
   }
 
@@ -43,7 +42,7 @@ export function applyStrictRules(
     return {
       decision: "hide",
       reason: FILTER_REASONS.SUGGESTIVE,
-      category: "suggestive" as FilterCategory,
+      category: "suggestive",
     };
   }
 
@@ -57,7 +56,7 @@ export function applyStrictRules(
 export function applyModerationRules(
   prefs: FilteringPreferences,
   result: ClassificationResult,
-  contentType: "post" | "reel" | "profile_grid" | "explore" | "suggested" | "search" | "account"
+  _contentType: "post" | "reel" | "profile_grid" | "explore" | "suggested" | "search" | "account"
 ): {
   decision: "hide" | "allow";
   reason: string;

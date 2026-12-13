@@ -1,184 +1,159 @@
-import {
-  type FilteringPreferences,
-  type FilterStats,
-  loadPreferences,
-  savePreferences,
-  loadStats,
-  updateStats,
-  loadBlockedAccounts,
-  addBlockedAccount,
-  removeBlockedAccount,
-  loadAllowlist,
-  addToAllowlist,
-  removeFromAllowlist,
-} from "../shared/types";
+import { loadPreferences, loadStats, updateStats as updateStatsStorage, loadBlockedAccounts, addBlockedAccount, removeBlockedAccount, DEFAULT_PREFS } from "./storage/settings";
+import { type FilteringPreferences } from "./shared/types";
 
-// DOM elements
+// DOM elements - using dashboard.html IDs
 const closeBtn = document.getElementById("close-dashboard") as HTMLButtonElement;
 const addBlockedBtn = document.getElementById("add-blocked-account") as HTMLButtonElement;
-const dfModeValue = document.getElementById("df-mode-value") as HTMLSpanElement;
-const dfGenderFilter = document.getElementById("df-gender-filter") as HTMLSpanElement;
-const dfNudityFilter = document.getElementById("df-nudity-filter") as HTMLSpanElement;
-const dfSuggestiveFilter = document.getElementById("df-suggestive-filter") as HTMLSpanElement;
-const dfReelsFilter = document.getElementById("df-reels-filter") as HTMLSpanElement;
-const dfExploreFilter = document.getElementById("df-explore-filter") as HTMLSpanElement;
-const dfSuggestedFilter = document.getElementById("df-suggested-filter") as HTMLSpanElement;
-const dfPostsAnalyzed = document.getElementById("df-posts-analyzed") as HTMLSpanElement;
-const dfPostsFiltered = document.getElementById("df-posts-filtered") as HTMLSpanElement;
-const dfReelsFiltered = document.getElementById("df-reels-filtered") as HTMLSpanElement;
-const dfAccountsBlocked = document.getElementById("df-accounts-blocked") as HTMLDivElement;
-const dfBlockedAccounts: HTMLDivElement = dfAccountsBlocked;
+const modeValue = document.getElementById("df-mode-value") as HTMLSpanElement;
+const genderFilterValue = document.getElementById("df-gender-filter") as HTMLSpanElement;
+const nudityFilterValue = document.getElementById("df-nudity-filter") as HTMLSpanElement;
+const suggestiveFilterValue = document.getElementById("df-suggestive-filter") as HTMLSpanElement;
+const reelsFilterValue = document.getElementById("df-reels-filter") as HTMLSpanElement;
+const exploreFilterValue = document.getElementById("df-explore-filter") as HTMLSpanElement;
+const suggestedFilterValue = document.getElementById("df-suggested-filter") as HTMLSpanElement;
+const postsAnalyzedEl = document.getElementById("df-posts-analyzed") as HTMLSpanElement;
+const postsFilteredEl = document.getElementById("df-posts-filtered") as HTMLSpanElement;
+const reelsFilteredEl = document.getElementById("df-reels-filtered") as HTMLSpanElement;
+const accountsBlockedEl = document.getElementById("df-accounts-blocked") as HTMLSpanElement;
+const blockedAccountsList = document.getElementById("df-blocked-accounts") as HTMLDivElement;
 
 // State
-let prefs: FilteringPreferences;
-let stats: FilterStats;
-let blockedAccounts: string[] = [];
-let allowlist: any[] = [];
+let preferences: FilteringPreferences = { ...DEFAULT_PREFS };
+let postsAnalyzed = 0;
+let postsFiltered = 0;
+let reelsFiltered = 0;
+let accountsBlocked = 0;
 
 // Initialize the dashboard
 async function init() {
   // Load state
-  prefs = await loadPreferences();
-  stats = await loadStats();
-  blockedAccounts = await loadBlockedAccounts();
-  allowlist = await loadAllowlist();
+  preferences = await loadPreferences();
+  const stats = await loadStats();
+  postsAnalyzed = stats.postsAnalyzed || 0;
+  postsFiltered = stats.postsFiltered || 0;
+  reelsFiltered = stats.reelsFiltered || 0;
+  accountsBlocked = stats.accountsBlocked || 0;
 
   // Update UI
   updateModeDisplay();
-  updateStatsDisplay();
   updateFilterSettings();
+  updateStatsDisplay();
   renderBlockedAccounts();
 
   // Set up event listeners
-  closeBtn?.addEventListener("click", () => {
-    window.close();
-  });
+  if (closeBtn) {
+    closeBtn.addEventListener("click", () => {
+      window.close();
+    });
+  }
 
-  addBlockedBtn?.addEventListener("click", openAddAccountDialog);
-
-  // Observe stats changes
-  const statsObserver = new MutationObserver(() => {
-    updateStatsDisplay();
-  });
-  statsObserver.observe(stats, { childList: true, subtree: true });
+  if (addBlockedBtn) {
+    addBlockedBtn.addEventListener("click", addBlockedAccountHandler);
+  }
 }
 
 // Update mode display
 function updateModeDisplay() {
-  dfModeValue.textContent = prefs.mode;
-  dfModeValue.classList.toggle("--on", prefs.mode === "STRICT");
-  dfModeValue.classList.toggle("--off", prefs.mode === "CUSTOM");
+  if (modeValue) {
+    modeValue.textContent = preferences.mode;
+    modeValue.classList.toggle("--on", preferences.mode === "STRICT");
+    modeValue.classList.toggle("--off", preferences.mode === "CUSTOM");
+  }
 }
 
 // Update stats display
 function updateStatsDisplay() {
-  if (dfPostsAnalyzed) dfPostsAnalyzed.textContent = stats.postsAnalyzed?.toString() || "0";
-  if (dfPostsFiltered) dfPostsFiltered.textContent = stats.postsFiltered?.toString() || "0";
-  if (dfReelsFiltered) dfReelsFiltered.textContent = stats.reelsFiltered?.toString() || "0";
-  if (dfAccountsBlocked) dfAccountsBlocked.textContent = stats.accountsBlocked?.toString() || "0";
+  if (postsAnalyzedEl) postsAnalyzedEl.textContent = postsAnalyzed.toString();
+  if (postsFilteredEl) postsFilteredEl.textContent = postsFiltered.toString();
+  if (reelsFilteredEl) reelsFilteredEl.textContent = reelsFiltered.toString();
+  if (accountsBlockedEl) accountsBlockedEl.textContent = accountsBlocked.toString();
 }
 
 // Update filter settings UI
 function updateFilterSettings() {
-  // Gender-based filtering
-  dfGenderFilter.textContent = prefs.enable_gender_based ? "On" : "Off";
-  dfGenderFilter.classList.toggle("--on", prefs.enable_gender_based);
-  dfGenderFilter.classList.toggle("--off", !prefs.enable_gender_based);
+  const elements = [
+    { el: genderFilterValue, enabled: preferences.enable_gender_based },
+    { el: nudityFilterValue, enabled: preferences.enable_nudity_detection },
+    { el: suggestiveFilterValue, enabled: preferences.enable_suggestive_detection },
+    { el: reelsFilterValue, enabled: preferences.enable_reels_filtering },
+    { el: exploreFilterValue, enabled: preferences.enable_explore_filtering },
+    { el: suggestedFilterValue, enabled: preferences.enable_suggested_posts_filtering },
+  ];
 
-  // Nudity detection
-  dfNudityFilter.textContent = prefs.enable_nudity_detection ? "On" : "Off";
-  dfNudityFilter.classList.toggle("--on", prefs.enable_nudity_detection);
-  dfNudityFilter.classList.toggle("--off", !prefs.enable_nudity_detection);
-
-  // Suggestive content
-  dfSuggestiveFilter.textContent = prefs.enable_suggestive_detection ? "On" : "Off";
-  dfSuggestiveFilter.classList.toggle("--on", prefs.enable_suggestive_detection);
-  dfSuggestiveFilter.classList.toggle("--off", !prefs.enable_suggestive_detection);
-
-  // Reels filtering
-  dfReelsFilter.textContent = prefs.enable_reels_filtering ? "On" : "Off";
-  dfReelsFilter.classList.toggle("--on", prefs.enable_reels_filtering);
-  dfReelsFilter.classList.toggle("--off", !prefs.enable_reels_filtering);
-
-  // Explore filtering
-  dfExploreFilter.textContent = prefs.enable_explore_filtering ? "On" : "Off";
-  dfExploreFilter.classList.toggle("--on", prefs.enable_explore_filtering);
-  dfExploreFilter.classList.toggle("--off", !prefs.enable_explore_filtering);
-
-  // Suggested posts filtering
-  dfSuggestedFilter.textContent = prefs.enable_suggested_posts_filtering ? "On" : "Off";
-  dfSuggestedFilter.classList.toggle("--on", prefs.enable_suggested_posts_filtering);
-  dfSuggestedFilter.classList.toggle("--off", !prefs.enable_suggested_posts_filtering);
+  elements.forEach(({ el, enabled }) => {
+    if (el) {
+      el.textContent = enabled ? "On" : "Off";
+      el.classList.toggle("--on", enabled);
+      el.classList.toggle("--off", !enabled);
+    }
+  });
 }
 
 // Render blocked accounts
-function renderBlockedAccounts() {
-  if (!dfAccountsBlocked) return;
+async function renderBlockedAccounts() {
+  if (!blockedAccountsList) return;
 
-  if (blockedAccounts.length === 0) {
-    dfAccountsBlocked.innerHTML = `
-      <div style="padding: 16px; color: #65676b; font-size: 13px;">
-        No blocked accounts
-      </div>
-    `;
+  const blocked = await loadBlockedAccounts();
+  blockedAccountsList.innerHTML = "";
+
+  if (blocked.length === 0) {
+    blockedAccountsList.innerHTML = '<div style="padding: 16px; color: #65676b; font-size: 13px;">No blocked accounts</div>';
     return;
   }
 
-  dfAccountsBlocked.innerHTML = blockedAccounts
-    .map(
-      (username) => `
+  blocked.forEach((account) => {
+    const div = document.createElement("div");
+    div.innerHTML = `
       <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #f0f2f5;">
-        <span style="color: #1c1e21;">${username}</span>
-        <button
-          class="df-button df-button--small df-button--danger"
-          style="background: transparent; border: none; color: #e41e3f; font-size: 12px; padding: 0;"
-          data-username="${username}"
-        >
-          Unblock
+        <span style="color: #1c1e21;">@${account.username}</span>
+        <button class="df-button df-button--small df-button--danger" style="background: transparent; border: none; color: #e41e3f; font-size: 12px; padding: 0;" data-username="${account.username}">
+          Remove
         </button>
       </div>
-    `
-    )
-    .join("");
+    `;
+    blockedAccountsList.appendChild(div);
+  });
 
-  // Add unblock listeners
-  dfAccountsBlocked.querySelectorAll('[data-username]').forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const username = btn.dataset.username || "";
-      removeBlockedAccount(username).then(() => {
-        blockedAccounts = blockedAccounts.filter((u) => u !== username);
-        renderBlockedAccounts();
-        updateStats();
-      });
+  // Add remove listeners
+  blockedAccountsList.querySelectorAll('[data-username]').forEach((btn) => {
+    btn.addEventListener("click", async (e) => {
+      const username = (e.target as HTMLElement).dataset.username || "";
+      if (username) {
+        await removeBlockedAccount(username);
+        accountsBlocked--;
+        await renderBlockedAccounts();
+        await updateStatsStorage({ accountsBlocked });
+        updateStatsDisplay();
+      }
     });
   });
+}
+
+// Add blocked account handler
+async function addBlockedAccountHandler() {
+  const username = prompt("Enter Instagram username to block:");
+  if (!username) return;
+
+  await addBlockedAccount(username, "User-blocked via dashboard");
+  accountsBlocked++;
+  await renderBlockedAccounts();
+  await updateStatsStorage({ accountsBlocked });
+  updateStatsDisplay();
 }
 
 // Update stats in storage
-async function updateStats() {
-  await updateStats({
-    postsAnalyzed: (stats.postsAnalyzed || 0) + 0, // no-op placeholder
-    postsFiltered: stats.postsFiltered || 0,
-    reelsFiltered: stats.reelsFiltered || 0,
-    accountsBlocked: blockedAccounts.length,
-    falsePositives: stats.falsePositives || 0,
+async function updateStatsInStorage() {
+  await updateStatsStorage({
+    postsAnalyzed,
+    postsFiltered,
+    reelsFiltered,
+    accountsBlocked,
+    falsePositives: 0,
   });
-}
-
-// Open add account dialog
-function openAddAccountDialog() {
-  const username = prompt("Enter the Instagram username to block:");
-  if (username) {
-    addBlockedAccount(username, "User-blocked via dashboard").then(() => {
-      blockedAccounts.push(username);
-      renderBlockedAccounts();
-      updateStats();
-    });
-  }
 }
 
 // Initialize
 init().catch(console.error);
 
 // Export for testing
-export { init, updateStats, renderBlockedAccounts };
+export { init, updateStatsInStorage, renderBlockedAccounts, updateModeDisplay, updateFilterSettings };
