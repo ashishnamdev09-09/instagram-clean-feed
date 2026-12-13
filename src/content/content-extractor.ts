@@ -71,7 +71,6 @@ export function getPostId(container: HTMLElement): string {
 export function detectContentType(
   element: HTMLElement
 ): "post" | "reel" | "profile_grid" | "explore" | "suggested" | "search" | "account" | null {
-  const tagName = element.tagName.toLowerCase();
 
   // Check for reel indicators first
   if (

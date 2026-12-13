@@ -2,7 +2,6 @@ import {
   type FilteringPreferences,
   type ClassificationResult,
   type PostMetadata,
-  type FilterCategory,
 } from "../shared/types";
 import {
   type BlockedAccount,
@@ -17,7 +16,6 @@ import {
   isBlockedAccount,
   applyStrictRules,
   formatClassificationResult,
-  getFilterSummary,
 } from "./content-extractor";
 
 import { classifyImageElements } from "../ai/model-loader";

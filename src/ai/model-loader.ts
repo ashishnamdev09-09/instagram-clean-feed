@@ -43,6 +43,8 @@ export async function classifyImageElements(
   let explicitScore = 0.0;
   let totalVisualFeatures: string[] = [];
 
+  // ImageClassification is used internally via analyzeMediaElement return type
+
   for (let i = 0; i < mediaElements.length; i++) {
     const el = mediaElements[i];
     if (!el) continue;
